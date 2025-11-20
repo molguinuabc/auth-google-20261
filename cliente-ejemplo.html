@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cliente Ejemplo - Autenticación Google OAuth 2.0</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .btn {
+            background-color: #4285f4;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 0;
+        }
+        .btn:hover {
+            background-color: #3367d6;
+        }
+        .btn:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .info-box {
+            background: #e8f4fd;
+            border: 1px solid #b3d9ff;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .error-box {
+            background: #ffe6e6;
+            border: 1px solid #ff9999;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 15px 0;
+            color: #cc0000;
+        }
+        .success-box {
+            background: #e6ffe6;
+            border: 1px solid #99ff99;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 15px 0;
+            color: #006600;
+        }
+        pre {
+            background: #f8f8f8;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .token-info {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Cliente Ejemplo - Autenticación Google OAuth 2.0</h1>
+        
+        <div class="info-box">
+            <strong>Información:</strong> Este es un cliente de ejemplo para probar la autenticación con Google OAuth 2.0. 
+            Asegúrate de que el servidor esté ejecutándose en <code>http://localhost:5000</code>.
+        </div>
+
+        <!-- Sección de Tokens -->
+        <div class="section">
+            <h2>🔑 Tokens de Sesión</h2>
+            <div id="tokensInfo">
+                <div class="token-info">
+                    <strong>CSRF Token:</strong> <span id="csrfTokenValue">No disponible</span>
+                </div>
+                <div class="token-info">
+                    <strong>Estado:</strong> <span id="estadoTokens">Sin sesión activa</span>
+                </div>
+            </div>
+            <button class="btn" onclick="actualizarTokens()">
+                Actualizar Información de Tokens
+            </button>
+        </div>
+
+        <!-- Sección de Autenticación -->
+        <div class="section">
+            <h2>1. Autenticación con Google</h2>
+            <button class="btn" onclick="iniciarAutenticacion()" id="btnLogin">
+                Iniciar Sesión con Google
+            </button>
+            <div id="estadoAutenticacion"></div>
+        </div>
+
+        <!-- Sección de Servicios Protegidos -->
+        <div class="section">
+            <h2>2. Servicios Protegidos</h2>
+            <button class="btn" onclick="accederServicioProtegido()" id="btnServicio" disabled>
+                Acceder a Servicio Protegido
+            </button>
+            <div id="resultadoServicio"></div>
+        </div>
+
+        <!-- Sección de Información de Sesión -->
+        <div class="section">
+            <h2>3. Información de Sesión</h2>
+            <button class="btn" onclick="obtenerInformacionSesion()">
+                Obtener Información de Sesión
+            </button>
+            <button class="btn" onclick="cerrarSesion()" style="background-color: #f44336;">
+                Cerrar Sesión
+            </button>
+            <div id="informacionSesion"></div>
+        </div>
+
+        <!-- Sección de Estado del Servidor -->
+        <div class="section">
+            <h2>4. Estado del Servidor</h2>
+            <button class="btn" onclick="verificarEstadoServidor()">
+                Verificar Estado
+            </button>
+            <div id="estadoServidor"></div>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let csrfToken = null;
+        let usuario = null;
+
+        // Función para obtener el token CSRF de las cookies
+        function obtenerTokenCSRFdeCookies() {
+            const cookies = document.cookie.split(';');
+            for (let cookie of cookies) {
+                const [nombre, valor] = cookie.trim().split('=');
+                if (nombre === 'csrf_token') {
+                    return valor;
+                }
+            }
+            return null;
+        }
+
+        // Función para actualizar la información de tokens
+        function actualizarTokens() {
+            const tokenCSRF = obtenerTokenCSRFdeCookies();
+            
+            document.getElementById('csrfTokenValue').textContent = 
+                tokenCSRF ? tokenCSRF.substring(0, 20) + '...' : 'No disponible';
+            
+            document.getElementById('estadoTokens').textContent = 
+                tokenCSRF ? 'Sesión activa' : 'Sin sesión activa';
+            
+            csrfToken = tokenCSRF;
+            
+            // Habilitar/deshabilitar botón de servicio protegido
+            document.getElementById('btnServicio').disabled = !tokenCSRF;
+        }
+
+        // Función para mostrar mensajes
+        function mostrarMensaje(elementoId, mensaje, tipo = 'info') {
+            const elemento = document.getElementById(elementoId);
+            const clases = {
+                'info': 'info-box',
+                'error': 'error-box',
+                'success': 'success-box'
+            };
+            elemento.innerHTML = `<div class="${clases[tipo]}">${mensaje}</div>`;
+        }
+
+        // Función para limpiar mensajes
+        function limpiarMensaje(elementoId) {
+            document.getElementById(elementoId).innerHTML = '';
+        }
+
+        // Función para realizar requests HTTP
+        async function hacerRequest(url, opciones = {}) {
+            try {
+                // Obtener token CSRF actualizado
+                const tokenActual = obtenerTokenCSRFdeCookies();
+                
+                const respuesta = await fetch(url, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(tokenActual && { 'X-CSRF-Token': tokenActual }),
+                        ...opciones.headers
+                    },
+                    credentials: 'include', // Incluir cookies
+                    ...opciones
+                });
+
+                const datos = await respuesta.json();
+                
+                if (!respuesta.ok) {
+                    throw new Error(datos.error || 'Error en la solicitud');
+                }
+
+                return datos;
+            } catch (error) {
+                console.error('Error en request:', error);
+                throw error;
+            }
+        }
+
+        // 1. Iniciar autenticación con Google
+        async function iniciarAutenticacion() {
+            limpiarMensaje('estadoAutenticacion');
+            
+            try {
+                // Redirigir al endpoint de login de Google
+                window.location.href = 'http://localhost:5000/auth/google/login';
+            } catch (error) {
+                mostrarMensaje('estadoAutenticacion', 
+                    `❌ Error al iniciar autenticación: ${error.message}`, 'error');
+            }
+        }
+
+        // 2. Acceder a servicio protegido
+        async function accederServicioProtegido() {
+            limpiarMensaje('resultadoServicio');
+            
+            try {
+                const resultado = await hacerRequest('http://localhost:5000/authorized/service');
+                
+                mostrarMensaje('resultadoServicio', 
+                    `✅ ${resultado.mensaje}<br><br>
+                    <strong>Datos del servicio:</strong><br>
+                    <pre>${JSON.stringify(resultado.datosServicio, null, 2)}</pre>`, 
+                    'success');
+                    
+            } catch (error) {
+                mostrarMensaje('resultadoServicio', 
+                    `❌ Error al acceder al servicio: ${error.message}`, 'error');
+                
+                // Si hay error, actualizar tokens por si expiraron
+                actualizarTokens();
+            }
+        }
+
+        // 3. Obtener información de sesión
+        async function obtenerInformacionSesion() {
+            limpiarMensaje('informacionSesion');
+            
+            try {
+                // Intentar acceder al servicio protegido para verificar sesión
+                const resultado = await hacerRequest('http://localhost:5000/authorized/service');
+                
+                usuario = resultado.datosServicio.usuario;
+                
+                mostrarMensaje('informacionSesion', 
+                    `✅ Sesión activa<br><br>
+                    <strong>Usuario:</strong><br>
+                    <pre>${JSON.stringify(usuario, null, 2)}</pre>`, 
+                    'success');
+                
+                // Actualizar información de tokens
+                actualizarTokens();
+                
+            } catch (error) {
+                mostrarMensaje('informacionSesion', 
+                    `❌ No hay sesión activa o la sesión expiró: ${error.message}`, 'error');
+                
+                // Limpiar variables
+                usuario = null;
+                csrfToken = null;
+                actualizarTokens();
+            }
+        }
+
+        // 4. Cerrar sesión
+        async function cerrarSesion() {
+            limpiarMensaje('informacionSesion');
+            
+            try {
+                await hacerRequest('http://localhost:5000/auth/logout', {
+                    method: 'POST'
+                });
+                
+                mostrarMensaje('informacionSesion', '✅ Sesión cerrada exitosamente', 'success');
+                
+                // Limpiar variables y actualizar estado
+                usuario = null;
+                csrfToken = null;
+                actualizarTokens();
+                
+            } catch (error) {
+                mostrarMensaje('informacionSesion', 
+                    `❌ Error al cerrar sesión: ${error.message}`, 'error');
+            }
+        }
+
+        // 5. Verificar estado del servidor
+        async function verificarEstadoServidor() {
+            limpiarMensaje('estadoServidor');
+            
+            try {
+                const estado = await hacerRequest('http://localhost:5000/health');
+                
+                mostrarMensaje('estadoServidor', 
+                    `✅ ${estado.estado}<br>
+                    <strong>Timestamp:</strong> ${estado.timestamp}`, 
+                    'success');
+                    
+            } catch (error) {
+                mostrarMensaje('estadoServidor', 
+                    `❌ Servidor no disponible: ${error.message}`, 'error');
+            }
+        }
+
+        // Verificar si hay parámetros de callback en la URL (para manejar el retorno de Google)
+        function verificarParametrosCallback() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const code = urlParams.get('code');
+            const error = urlParams.get('error');
+            
+            if (error) {
+                mostrarMensaje('estadoAutenticacion', 
+                    `❌ Error de autenticación: ${error}`, 'error');
+            } else if (code) {
+                mostrarMensaje('estadoAutenticacion', 
+                    '🔄 Autenticación completada. Procesando tokens...', 'info');
+                
+                // Obtener información de sesión automáticamente después del callback
+                setTimeout(() => {
+                    obtenerInformacionSesion();
+                }, 1000);
+                
+                // Limpiar URL
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        }
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', function() {
+            verificarParametrosCallback();
+            verificarEstadoServidor();
+            actualizarTokens(); // Actualizar información de tokens al cargar
+        });
+    </script>
+</body>
+</html>
