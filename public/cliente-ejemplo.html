@@ -231,7 +231,8 @@
             
             try {
                 // Redirigir al endpoint de login de Google
-                window.location.href = 'http://localhost:5000/auth/google/login';
+                const url = 'http://localhost:5000/auth/google/login';
+                window.location.href = url;
             } catch (error) {
                 mostrarMensaje('estadoAutenticacion', 
                     `❌ Error al iniciar autenticación: ${error.message}`, 'error');
