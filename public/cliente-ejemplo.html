@@ -88,7 +88,7 @@
         
         <div class="info-box">
             <strong>Información:</strong> Este es un cliente de ejemplo para probar la autenticación con Google OAuth 2.0. 
-            Asegúrate de que el servidor esté ejecutándose en <code>http://localhost:5000</code>.
+            Asegúrate de que el servidor esté ejecutándose en <code>https://localhost:5000</code>.
         </div>
 
         <!-- Sección de Tokens -->
@@ -231,7 +231,7 @@
             
             try {
                 // Redirigir al endpoint de login de Google
-                const url = 'http://localhost:5000/auth/google/login';
+                const url = 'https://localhost:5000/auth/google/login';
                 window.location.href = url;
             } catch (error) {
                 mostrarMensaje('estadoAutenticacion', 
@@ -244,7 +244,7 @@
             limpiarMensaje('resultadoServicio');
             
             try {
-                const resultado = await hacerRequest('http://localhost:5000/authorized/service');
+                const resultado = await hacerRequest('https://localhost:5000/authorized/service');
                 
                 mostrarMensaje('resultadoServicio', 
                     `✅ ${resultado.mensaje}<br><br>
@@ -267,7 +267,7 @@
             
             try {
                 // Intentar acceder al servicio protegido para verificar sesión
-                const resultado = await hacerRequest('http://localhost:5000/authorized/service');
+                const resultado = await hacerRequest('https://localhost:5000/authorized/service');
                 
                 usuario = resultado.datosServicio.usuario;
                 
@@ -296,7 +296,7 @@
             limpiarMensaje('informacionSesion');
             
             try {
-                await hacerRequest('http://localhost:5000/auth/logout', {
+                await hacerRequest('https://localhost:5000/auth/logout', {
                     method: 'POST'
                 });
                 
@@ -318,7 +318,7 @@
             limpiarMensaje('estadoServidor');
             
             try {
-                const estado = await hacerRequest('http://localhost:5000/health');
+                const estado = await hacerRequest('https://localhost:5000/health');
                 
                 mostrarMensaje('estadoServidor', 
                     `✅ ${estado.estado}<br>

@@ -8,12 +8,14 @@ import crypto from "crypto";
 import cors from "cors";
 import autorizacionMiddleware from "./middleware/autorizacion.js";
 import path from "path";
+import fs from "fs";
+import https from "https";
 
 // Recrear __dirname para ES Modules
 
-
 const app = express();
-const PORT = process.env.PORT || 3000;
+
+const HTTPS_PORT = process.env.HTTPS_PORT || 5000;
 
 // Middleware
 app.use(cors());
@@ -150,7 +152,7 @@ app.get("/auth/google/callback", async (req, res) => {
 
     res.cookie("refresh_token", tokenRefresh, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: true,
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 días
     });
@@ -286,14 +288,14 @@ app.post("/auth/refresh", (req, res) => {
     // Actualizar cookies
     res.cookie("access_token", nuevoTokenAcceso, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: true,
       sameSite: "lax",
       maxAge: 15 * 60 * 1000,
     });
 
     res.cookie("csrf_token", nuevoTokenCSRF, {
       httpOnly: false, // NO HTTP-only para acceso desde JavaScript
-      secure: process.env.NODE_ENV === "production",
+      secure: true,
       sameSite: "lax",
       maxAge: 15 * 60 * 1000,
     });
@@ -329,8 +331,18 @@ app.get("/health", (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Servidor ejecutándose en http://localhost:${PORT}`);
+// Configuración de opciones SSL
+const sslOptions = {
+  key: fs.readFileSync('./cert/server.key'),
+  cert: fs.readFileSync('./cert/server.crt')
+};
+
+// Crear servidor HTTPS
+const httpsServer = https.createServer(sslOptions, app);
+
+// Iniciar servidor HTTPS
+httpsServer.listen(HTTPS_PORT, () => {
+  console.log(`Servidor HTTPS ejecutándose en https://localhost:${HTTPS_PORT}`);
   console.log("Endpoints disponibles:");
   console.log(
     "  GET  /auth/google/login     - Iniciar autenticación con Google",
@@ -343,3 +355,9 @@ app.listen(PORT, () => {
   console.log("  POST /auth/logout           - Cerrar sesión");
   console.log("  GET  /health                - Estado del servidor");
 });
+
+// También mantener el servidor HTTP para redirecciones si es necesario
+/* app.listen(PORT, () => {
+  console.log(`Servidor HTTP ejecutándose en http://localhost:${PORT}`);
+  console.log("(Redirigiendo a HTTPS para endpoints seguros)");
+}); */
